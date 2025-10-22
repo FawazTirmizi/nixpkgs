@@ -1,8 +1,9 @@
 {
   lib,
   stdenv,
-  rpmextract,
+  unzip,
   patchelf,
+  autoPatchelfHook,
   makeWrapper,
   file,
   requireFile,
@@ -17,51 +18,42 @@
 
 stdenv.mkDerivation {
   pname = "diamond";
-  version = "3.10";
+  version = "3.14";
 
   nativeBuildInputs = [
-    rpmextract
+    unzip
     patchelf
+    autoPatchelfHook
     makeWrapper
     file
+    # Runtime dependencies for autoPatchElf
+    freetype
+    fontconfig
+    xorg.libX11
+    xorg.libxcb
   ];
 
   src = requireFile {
-    name = "diamond_3_10-base_x64-111-2-x86_64-linux.rpm";
-    url = "http://www.latticesemi.com/view_document?document_id=52180";
-    sha256 = "ec0b370cf8bd55831eeed7c5eadcabacbd6e63ac657c20209d672119a07a5c0f";
+    name = "3.14.0.75.2_Diamond_lin.zip";
+    url = "https://www.latticesemi.com/view_document?document_id=54455";
+    sha256 = "8e793407c595455af5304b68fdc7c16d7992a5f1ed0fb963998db88699292a95";
   };
 
   buildCommand = ''
-    origprefix=usr/local/diamond/3.10_x64
     prefix=diamond
 
     echo "Unpacking $src..."
-    rpmextract $src
+    unzip $src
 
-    # Move $pwd/usr/local/diamond/VERS to $out/diamond, cd.
+    runfile=$(pwd)/3.14.0.75.2_Diamond_lin.run
+
     mkdir -p $out/$prefix
-    rmdir $out/$prefix
-    mv $origprefix $out/$prefix
 
     cd $out
 
-    # Extract all tarballs.
-    for tb in \
-        cae_library/cae_library.tar.gz \
-        embedded_source/embedded_source.tar.gz \
-        ispfpga/ispfpga.tar.gz \
-        synpbase/synpbase.tar.gz \
-        tcltk/tcltk.tar.gz \
-        bin/bin.tar.gz \
-        examples/examples.tar.gz \
-        data/data.tar.gz ; do
+    autoPatchelf $runfile
 
-        echo "Extracting tarball $prefix/$tb"
-        cd $out/$prefix/$(dirname $tb)
-        tar xf $(basename $tb)
-        rm $(basename $tb)
-    done
+    $runfile --console --prefix=$out/$prefix
 
     # Patch shebangs in start scripts .
     cd $out/$prefix/bin/lin64

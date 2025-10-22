@@ -2,7 +2,6 @@
   lib,
   stdenv,
   unzip,
-  patchelf,
   autoPatchelfHook,
   makeWrapper,
   file,
@@ -22,15 +21,24 @@ stdenv.mkDerivation {
 
   nativeBuildInputs = [
     unzip
-    patchelf
     autoPatchelfHook
     makeWrapper
     file
     # Runtime dependencies for autoPatchElf
     freetype
     fontconfig
-    xorg.libX11
+    xorg.libSM
+    xorg.libICE
     xorg.libxcb
+    xorg.libXrandr
+    xorg.libXrender
+    xorg.libXext
+    xorg.libX11
+    xorg.libXt
+    xorg.libXtst
+    xorg.libXft
+    xorg.libXxf86vm
+    xorg.libXScrnSaver
   ];
 
   src = requireFile {
@@ -77,24 +85,8 @@ stdenv.mkDerivation {
         patchShebangs $tool
     done
 
-    # Patch executable ELFs.
-    for path in bin/lin64 ispfpga/bin/lin64 synpbase/linux_a_64 synpbase/linux_a_64/mbin; do
-        cd $out/$prefix/$path
-        for f in *; do
-            if ! file $f | grep -q "ELF 64-bit LSB executable" ; then
-                continue
-            fi
-            echo "Patching ELF $prefix/$path/$f..."
-            # We force RPATH otherwise libraries from LD_LIBRARY_PATH (which the
-            # tools mangle by themselves) will not be able to find their
-            # dependencies from nix.
-            patchelf \
-                --set-interpreter "$(cat $NIX_CC/nix-support/dynamic-linker)" \
-                --set-rpath "$libPath:$out/$prefix/bin/lin64:$out/$prefix/ispfpga/bin/lin64" \
-                --force-rpath \
-                $f
-        done
-    done
+    addAutoPatchelfSearchPath $libPath $out/$prefix/bin/lin64 $out/$prefix/ispfpga/bin/lin64 $out/$prefix/tcltk/lib
+    autoPatchelf $out/$prefix
 
     # Patch absolute /usr/bin/id path in script
     sed -i -e "s#/usr/bin/id#${coreutils}/bin/id#" $out/$prefix/synpbase/bin/config/platform_set
@@ -117,10 +109,15 @@ stdenv.mkDerivation {
     fontconfig
     xorg.libSM
     xorg.libICE
+    xorg.libXrandr
     xorg.libXrender
     xorg.libXext
     xorg.libX11
+    xorg.libXft
+    xorg.libXxf86vm
     xorg.libXt
+    xorg.libXtst
+    xorg.libXScrnSaver
     libusb-compat-0_1
   ];
 
